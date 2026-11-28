@@ -3,13 +3,13 @@ info:
   title: app1 API
   version: "1"
   description: |
-    A snippet manager, ported from godough. The API owns the `/api` prefix, so
-    these paths are the paths the ingress routes: nothing rewrites them.
+    A snippet manager. The API owns the `/api` prefix, so these paths are the
+    paths the ingress routes: nothing rewrites them.
 
-    There is no authentication yet: godough scoped every snippet to a session's
-    user, and neither `foundry/go` nor this app has an OIDC story. Ownership
-    returns with the auth ticket, and this document gains its 401/403 then. Until
-    then the deployment is single-tenant.
+    There is no authentication yet: neither `foundry/go` nor this app has an OIDC
+    story, and nothing scopes a snippet to a user. Ownership returns with the
+    auth ticket, and this document gains its 401/403 then. Until then the
+    deployment is single-tenant.
 
     A `405` or an unknown path is answered by Go's `http.ServeMux` before any
     handler runs, with a `text/plain` body. The application does not shape it,
