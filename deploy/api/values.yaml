@@ -10,6 +10,17 @@ app:
     - name: app1-api
       key: DATABASE_URL
       env: DATABASE_URL
+    # The OAuth client. The Secret is created out of band from AWS Secrets
+    # Manager (app1/oauth); the chart only references keys.
+    - name: app1-oauth
+      key: GOOGLE_CLIENT_ID
+      env: GOOGLE_CLIENT_ID
+    - name: app1-oauth
+      key: GOOGLE_CLIENT_SECRET
+      env: GOOGLE_CLIENT_SECRET
+    - name: app1-oauth
+      key: GOOGLE_REDIRECT_URL
+      env: GOOGLE_REDIRECT_URL
 
 image:
   # The onboarding step replaces this with the app's ECR repository.
