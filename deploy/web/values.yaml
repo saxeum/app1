@@ -1,0 +1,12 @@
+# App-owned values only: `platform`, `image`, `app`. The SPA is served by the
+# app-web chart from an nginx image; it knows nothing about the API.
+platform:
+  chartVersion: "0.4.0"
+
+image:
+  # The onboarding step replaces this with the app's ECR repository.
+  repository: 619071335809.dkr.ecr.ap-southeast-2.amazonaws.com/app1-web
+  digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+
+app:
+  name: app1
