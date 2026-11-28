@@ -1,5 +1,4 @@
 APP := app1
-CHART_VERSION ?= 0.4.1
 GO ?= go
 OAPI := go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 
@@ -15,7 +14,7 @@ LOAD_ENV := set -a; if [ -f .env ]; then . ./.env; fi; set +a
 # service replaces with the environment the chart gives the pod.
 
 .DEFAULT_GOAL := help
-.PHONY: help test lint build codegen codegen-check conformance image fmt run db-up db-migrate stack-up down
+.PHONY: help test lint build codegen codegen-check image fmt run db-up db-migrate stack-up down
 
 help: ## List targets (default)
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -41,9 +40,6 @@ codegen-check: ## Fail if the committed generated code is stale
 	 if ! diff -q $$tmp internal/api/openapi.gen.go >/dev/null; then \
 	   echo "generated code is stale:"; diff -u $$tmp internal/api/openapi.gen.go | head -40; rm -f $$tmp; exit 1; \
 	 fi; rm -f $$tmp
-
-conformance: ## Render against the pinned foundry chart
-	CHART_VERSION=$(CHART_VERSION) APP=$(APP) ./scripts/conformance.sh
 
 image: ## Build the app image
 	docker build -t $(APP)-api .

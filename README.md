@@ -3,16 +3,18 @@
 An app from the foundry template. `scripts/new-app.sh` in the platform repo
 copied this directory and replaced `app1`; the rest is yours.
 
+This repository builds and tests the images. Everything about deploying them --
+the chart tag, the digests, the environment envelope and this app's own values
+-- lives in `saxeum/foundry-argo`. Argo does not read this repository at all.
+
 ## First steps
 
-1. Set `image.repository` in `deploy/api/values.yaml` to the app's ECR
-   repository.
-2. Create the app with the platform: ECR repositories and the OIDC push role
+1. Create the app with the platform: ECR repositories and the OIDC push role
    (`terraform/registry`), the database and roles (`scripts/onboard-app.sh`),
-   and the Argo registry entry + AppProject.
-3. Set `AWS_PUSH_ROLE_ARN` and `ECR_REGISTRY` as repository variables.
-4. Push to `main`. The workflow tests, renders against the chart release,
-   publishes by SHA, and opens the dev digest PR.
+   and the Argo registry entry + AppProject in `saxeum/foundry-argo`.
+2. Set `AWS_PUSH_ROLE_ARN` and `ECR_REGISTRY` as repository variables.
+3. Push to `main`. The workflow tests and publishes an image by SHA, and fails
+   with the digest to paste into `apps/app1-dev.yaml` in `saxeum/foundry-argo`.
 
 ## Local
 
@@ -51,15 +53,6 @@ make test
 ```
 
 ```
-make conformance
-```
-
-`conformance` needs Helm and fetches the foundry chart at the version in
-`deploy/api/values.yaml`. In the platform repo, run it as
-`make conformance APP=demo`; in an instantiated app the name is filled in. It renders the same values Argo will, so a platform
-contract change fails here before a deploy.
-
-```
 make build
 ```
 
@@ -77,11 +70,8 @@ make image
 | `cmd/migrate/` | the embedded migration runner; `/app-migrate` in the image |
 | `docker-compose.yml` | local Postgres and the built image; not deployed |
 | `migrations/` | forward-only SQL, checksummed by the runner |
-| `deploy/api/` | app values only: `platform`, `image`, `app` |
+| `ui/` | the SPA, built into the web image |
 
 The image is distroless and nonroot. `/healthz`, `/readyz` and `/metrics` come
-from `foundry/go/httpkit`; the migration Job comes from the chart.
-
-This template has no SPA, so the platform registry entry for it sets
-`web: false`. An app with a UI adds `deploy/web/` and the web chart source is
-the same pattern.
+from `foundry/go/httpkit`; the migration Job comes from the chart, in
+`saxeum/foundry`.
