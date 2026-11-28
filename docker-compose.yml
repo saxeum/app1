@@ -1,5 +1,6 @@
-# Local development only. The cluster runs the Helm chart in deploy/, not this
-# file, so nothing here is deployed and the two cannot drift into each other.
+# Local development only. The cluster runs the Helm chart from saxeum/foundry,
+# configured by saxeum/foundry-argo, so nothing here is deployed and the two
+# cannot drift into each other.
 #
 #   make db-up     postgres alone, for `make run` and `make db-migrate` on the host
 #   make stack-up  postgres and the built image, to check the container locally
