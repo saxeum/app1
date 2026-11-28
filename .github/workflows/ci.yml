@@ -10,6 +10,7 @@ on:
     # end, where every link needs a human to approve the bot's workflow run.
     paths-ignore:
       - deploy/api/values-dev.yaml
+      - deploy/web/values-dev.yaml
 
 permissions:
   contents: read
