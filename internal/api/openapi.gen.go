@@ -10,28 +10,72 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/oapi-codegen/runtime"
 )
+
+// CreateSnippetRequest defines model for CreateSnippetRequest.
+type CreateSnippetRequest struct {
+	Content       string `json:"content"`
+	ExpiresInDays int    `json:"expiresInDays"`
+	Title         string `json:"title"`
+}
 
 // Error defines model for Error.
 type Error struct {
 	Error string `json:"error"`
 }
 
-// Greeting defines model for Greeting.
-type Greeting struct {
-	Message string `json:"message"`
+// Snippet defines model for Snippet.
+type Snippet struct {
+	Content string    `json:"content"`
+	Created time.Time `json:"created"`
+	Expires time.Time `json:"expires"`
+	ID      int64     `json:"id"`
+	Title   string    `json:"title"`
 }
+
+// ValidationError defines model for ValidationError.
+type ValidationError struct {
+	Errors map[string]string `json:"errors"`
+}
+
+// SnippetId defines model for SnippetId.
+type SnippetId = int64
+
+// BadRequest defines model for BadRequest.
+type BadRequest = Error
 
 // InternalError defines model for InternalError.
 type InternalError = Error
 
+// NotFound defines model for NotFound.
+type NotFound = Error
+
+// PayloadTooLarge defines model for PayloadTooLarge.
+type PayloadTooLarge = Error
+
+// UnsupportedMediaType defines model for UnsupportedMediaType.
+type UnsupportedMediaType = Error
+
+// CreateSnippetJSONRequestBody defines body for CreateSnippet for application/json ContentType.
+type CreateSnippetJSONRequestBody = CreateSnippetRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// Hello A greeting.
-	// (GET /api/hello)
-	Hello(w http.ResponseWriter, r *http.Request)
+	// ListSnippets Every snippet, newest first.
+	// (GET /api/snippet)
+	ListSnippets(w http.ResponseWriter, r *http.Request)
+	// CreateSnippet Create one snippet.
+	// (POST /api/snippet)
+	CreateSnippet(w http.ResponseWriter, r *http.Request)
+	// DeleteSnippet Remove one snippet.
+	// (DELETE /api/snippet/{id})
+	DeleteSnippet(w http.ResponseWriter, r *http.Request, id SnippetId)
+	// GetSnippet One snippet.
+	// (GET /api/snippet/{id})
+	GetSnippet(w http.ResponseWriter, r *http.Request, id SnippetId)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -43,11 +87,77 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
-// Hello operation middleware
-func (siw *ServerInterfaceWrapper) Hello(w http.ResponseWriter, r *http.Request) {
+// ListSnippets operation middleware
+func (siw *ServerInterfaceWrapper) ListSnippets(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.Hello(w, r)
+		siw.Handler.ListSnippets(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSnippet operation middleware
+func (siw *ServerInterfaceWrapper) CreateSnippet(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSnippet(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSnippet operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSnippet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id SnippetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSnippet(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSnippet operation middleware
+func (siw *ServerInterfaceWrapper) GetSnippet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id SnippetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSnippet(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -177,23 +287,36 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/hello", wrapper.Hello)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/snippet", wrapper.ListSnippets)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/snippet", wrapper.CreateSnippet)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/snippet/{id}", wrapper.DeleteSnippet)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/snippet/{id}", wrapper.GetSnippet)
 
 	return m
 }
 
+type BadRequestJSONResponse Error
+
 type InternalErrorJSONResponse Error
 
-type HelloRequestObject struct {
+type NotFoundJSONResponse Error
+
+type PayloadTooLargeJSONResponse Error
+
+type UnsupportedMediaTypeJSONResponse Error
+
+type ValidationErrorJSONResponse ValidationError
+
+type ListSnippetsRequestObject struct {
 }
 
-type HelloResponseObject interface {
-	VisitHelloResponse(w http.ResponseWriter) error
+type ListSnippetsResponseObject interface {
+	VisitListSnippetsResponse(w http.ResponseWriter) error
 }
 
-type Hello200JSONResponse Greeting
+type ListSnippets200JSONResponse []Snippet
 
-func (response Hello200JSONResponse) VisitHelloResponse(w http.ResponseWriter) error {
+func (response ListSnippets200JSONResponse) VisitListSnippetsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -205,9 +328,241 @@ func (response Hello200JSONResponse) VisitHelloResponse(w http.ResponseWriter) e
 	return err
 }
 
-type Hello500JSONResponse struct{ InternalErrorJSONResponse }
+type ListSnippets500JSONResponse struct{ InternalErrorJSONResponse }
 
-func (response Hello500JSONResponse) VisitHelloResponse(w http.ResponseWriter) error {
+func (response ListSnippets500JSONResponse) VisitListSnippetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSnippetRequestObject struct {
+	Body *CreateSnippetJSONRequestBody
+}
+
+type CreateSnippetResponseObject interface {
+	VisitCreateSnippetResponse(w http.ResponseWriter) error
+}
+
+type CreateSnippet201ResponseHeaders struct {
+	Location *string
+}
+
+type CreateSnippet201JSONResponse struct {
+	Body    Snippet
+	Headers CreateSnippet201ResponseHeaders
+}
+
+func (response CreateSnippet201JSONResponse) VisitCreateSnippetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSnippet400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateSnippet400JSONResponse) VisitCreateSnippetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSnippet413JSONResponse struct{ PayloadTooLargeJSONResponse }
+
+func (response CreateSnippet413JSONResponse) VisitCreateSnippetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PayloadTooLargeJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSnippet415JSONResponse struct {
+	UnsupportedMediaTypeJSONResponse
+}
+
+func (response CreateSnippet415JSONResponse) VisitCreateSnippetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnsupportedMediaTypeJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSnippet422JSONResponse struct{ ValidationErrorJSONResponse }
+
+func (response CreateSnippet422JSONResponse) VisitCreateSnippetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSnippet500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response CreateSnippet500JSONResponse) VisitCreateSnippetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSnippetRequestObject struct {
+	Id SnippetId `json:"id"`
+}
+
+type DeleteSnippetResponseObject interface {
+	VisitDeleteSnippetResponse(w http.ResponseWriter) error
+}
+
+type DeleteSnippet204Response struct {
+}
+
+func (response DeleteSnippet204Response) VisitDeleteSnippetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteSnippet400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DeleteSnippet400JSONResponse) VisitDeleteSnippetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSnippet404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteSnippet404JSONResponse) VisitDeleteSnippetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSnippet500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response DeleteSnippet500JSONResponse) VisitDeleteSnippetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSnippetRequestObject struct {
+	Id SnippetId `json:"id"`
+}
+
+type GetSnippetResponseObject interface {
+	VisitGetSnippetResponse(w http.ResponseWriter) error
+}
+
+type GetSnippet200JSONResponse Snippet
+
+func (response GetSnippet200JSONResponse) VisitGetSnippetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSnippet400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetSnippet400JSONResponse) VisitGetSnippetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSnippet404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetSnippet404JSONResponse) VisitGetSnippetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSnippet500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetSnippet500JSONResponse) VisitGetSnippetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
@@ -221,9 +576,18 @@ func (response Hello500JSONResponse) VisitHelloResponse(w http.ResponseWriter) e
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
-	// Hello A greeting.
-	// (GET /api/hello)
-	Hello(ctx context.Context, request HelloRequestObject) (HelloResponseObject, error)
+	// ListSnippets Every snippet, newest first.
+	// (GET /api/snippet)
+	ListSnippets(ctx context.Context, request ListSnippetsRequestObject) (ListSnippetsResponseObject, error)
+	// CreateSnippet Create one snippet.
+	// (POST /api/snippet)
+	CreateSnippet(ctx context.Context, request CreateSnippetRequestObject) (CreateSnippetResponseObject, error)
+	// DeleteSnippet Remove one snippet.
+	// (DELETE /api/snippet/{id})
+	DeleteSnippet(ctx context.Context, request DeleteSnippetRequestObject) (DeleteSnippetResponseObject, error)
+	// GetSnippet One snippet.
+	// (GET /api/snippet/{id})
+	GetSnippet(ctx context.Context, request GetSnippetRequestObject) (GetSnippetResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -268,23 +632,106 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
-// Hello operation middleware
-func (sh *strictHandler) Hello(w http.ResponseWriter, r *http.Request) {
-	var request HelloRequestObject
+// ListSnippets operation middleware
+func (sh *strictHandler) ListSnippets(w http.ResponseWriter, r *http.Request) {
+	var request ListSnippetsRequestObject
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.Hello(ctx, request.(HelloRequestObject))
+		return sh.ssi.ListSnippets(ctx, request.(ListSnippetsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "Hello")
+		handler = middleware(handler, "ListSnippets")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(HelloResponseObject); ok {
-		if err := validResponse.VisitHelloResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListSnippetsResponseObject); ok {
+		if err := validResponse.VisitListSnippetsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSnippet operation middleware
+func (sh *strictHandler) CreateSnippet(w http.ResponseWriter, r *http.Request) {
+	var request CreateSnippetRequestObject
+
+	var body CreateSnippetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateSnippet(ctx, request.(CreateSnippetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSnippet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSnippetResponseObject); ok {
+		if err := validResponse.VisitCreateSnippetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteSnippet operation middleware
+func (sh *strictHandler) DeleteSnippet(w http.ResponseWriter, r *http.Request, id SnippetId) {
+	var request DeleteSnippetRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteSnippet(ctx, request.(DeleteSnippetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteSnippet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteSnippetResponseObject); ok {
+		if err := validResponse.VisitDeleteSnippetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSnippet operation middleware
+func (sh *strictHandler) GetSnippet(w http.ResponseWriter, r *http.Request, id SnippetId) {
+	var request GetSnippetRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSnippet(ctx, request.(GetSnippetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSnippet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSnippetResponseObject); ok {
+		if err := validResponse.VisitGetSnippetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

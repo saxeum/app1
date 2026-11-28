@@ -12,9 +12,11 @@ import (
 	"time"
 
 	"github.com/saxeum/app1/internal/api"
+	"github.com/saxeum/app1/internal/repository/postgres"
+	"github.com/saxeum/app1/internal/service"
 	"github.com/saxeum/foundry/go/config"
 	"github.com/saxeum/foundry/go/httpkit"
-	"github.com/saxeum/foundry/go/postgres"
+	foundrypostgres "github.com/saxeum/foundry/go/postgres"
 	"github.com/saxeum/foundry/go/server"
 )
 
@@ -42,7 +44,7 @@ func main() {
 
 func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	bootCtx, bootDone := context.WithTimeout(ctx, bootTimeout)
-	pool, err := postgres.NewPool(bootCtx, cfg.DatabaseURL)
+	pool, err := foundrypostgres.NewPool(bootCtx, cfg.DatabaseURL)
 	if err != nil {
 		bootDone()
 		return err
@@ -57,7 +59,9 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 	metrics := httpkit.NewMetrics()
 
-	strict := api.NewStrictHandlerWithOptions(api.New(), nil, api.StrictHTTPServerOptions{
+	snippets := service.NewSnippets(postgres.NewSnippetRepository(pool))
+
+	strict := api.NewStrictHandlerWithOptions(api.New(snippets, log), nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, _ error) {
 			httpkit.WriteJSON(w, http.StatusBadRequest, httpkit.ErrorBody(http.StatusBadRequest))
 		},
