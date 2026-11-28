@@ -4,13 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-    # A dev-digest PR changes only this file. Building that commit would publish
-    # an image for a commit that differs only in the digest line, and the
-    # dev-digest job would then open the next digest PR from it: a chain with no
-    # end, where every link needs a human to approve the bot's workflow run.
-    paths-ignore:
-      - deploy/api/values-dev.yaml
-      - deploy/web/values-dev.yaml
 
 permissions:
   contents: read
@@ -86,6 +79,13 @@ jobs:
           docker push "$image"
           digest=$(docker inspect --format='{{index .RepoDigests 0}}' "$image" | cut -d@ -f2)
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          {
+            echo "app1-api@$digest"
+            echo
+            echo "To deploy it, change this line in foundry-argo:"
+            echo
+            echo "  apps/<app>-<env>.yaml:  image.api: $digest"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   publish-web:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -112,66 +112,10 @@ jobs:
           docker push "$image"
           digest=$(docker inspect --format='{{index .RepoDigests 0}}' "$image" | cut -d@ -f2)
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
-
-  dev-digest:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: publish
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Open the dev digest PR
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DIGEST: ${{ needs.publish.outputs.digest }}
-        run: |
-          branch="dev-digest-${GITHUB_SHA::12}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
-          sed -i "s|^  digest: .*|  digest: $DIGEST|" deploy/api/values-dev.yaml
-          if git diff --quiet; then
-            echo "dev digest is already current"
-            exit 0
-          fi
-          git commit -am "dev: app1-api $DIGEST"
-          git push origin "$branch"
-          if [ -z "$(gh pr list --head "$branch" --json number --jq '.[0].number')" ]; then
-            gh pr create --head "$branch" --base main \
-              --title "dev: app1-api $DIGEST" \
-              --body "Built from $GITHUB_SHA. This PR touches only deploy/api/values-dev.yaml."
-          fi
-
-  dev-digest-web:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: publish-web
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Open the web dev digest PR
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DIGEST: ${{ needs.publish-web.outputs.digest }}
-        run: |
-          branch="web-digest-${GITHUB_SHA::12}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
-          sed -i "s|^  digest: .*|  digest: $DIGEST|" deploy/web/values-dev.yaml
-          if git diff --quiet; then
-            echo "web digest is already current"
-            exit 0
-          fi
-          git commit -am "dev(web): app1-web $DIGEST"
-          git push origin "$branch"
-          if [ -z "$(gh pr list --head "$branch" --json number --jq '.[0].number')" ]; then
-            gh pr create --head "$branch" --base main \
-              --title "dev(web): app1-web $DIGEST" \
-              --body "Built from $GITHUB_SHA. This PR touches only deploy/web/values-dev.yaml."
-          fi
-
+          {
+            echo "app1-web@$digest"
+            echo
+            echo "To deploy it, change this line in foundry-argo:"
+            echo
+            echo "  apps/<app>-<env>.yaml:  image.web: $digest"
+          } >> "$GITHUB_STEP_SUMMARY"
