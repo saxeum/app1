@@ -3,7 +3,12 @@ CHART_VERSION ?= 0.1.0
 GO ?= go
 OAPI := go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 
-.PHONY: test lint build codegen codegen-check conformance image
+.DEFAULT_GOAL := help
+.PHONY: help test lint build codegen codegen-check conformance image
+
+help: ## List targets (default)
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
+	 | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
 
 test: ## Unit tests; no database needed
 	$(GO) test ./...
