@@ -3,25 +3,149 @@ info:
   title: app1 API
   version: "1"
   description: |
-    One endpoint, generated into both the handler interface and the client.
-    Replace this with the app's contract; the shape of the generation is the
-    part the platform owns.
+    A snippet manager, ported from godough. The API owns the `/api` prefix, so
+    these paths are the paths the ingress routes: nothing rewrites them.
+
+    There is no authentication yet: godough scoped every snippet to a session's
+    user, and neither `foundry/go` nor this app has an OIDC story. Ownership
+    returns with the auth ticket, and this document gains its 401/403 then. Until
+    then the deployment is single-tenant.
+
+    A `405` or an unknown path is answered by Go's `http.ServeMux` before any
+    handler runs, with a `text/plain` body. The application does not shape it,
+    because doing so means restating this routing table in code that can then
+    disagree with it. Treat those bodies as opaque; the status code is the whole
+    message.
+servers:
+  - url: /
 paths:
-  /api/hello:
+  /api/snippet:
     get:
-      operationId: hello
-      summary: A greeting.
+      operationId: listSnippets
+      summary: Every snippet, newest first.
       responses:
         "200":
-          description: A greeting.
+          description: The snippets, newest first.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Greeting"
+                type: array
+                items:
+                  $ref: "#/components/schemas/Snippet"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createSnippet
+      summary: Create one snippet.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSnippetRequest"
+      responses:
+        "201":
+          description: Created.
+          headers:
+            Location:
+              description: Path of the created snippet.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Snippet"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/snippet/{id}:
+    parameters:
+      - $ref: "#/components/parameters/SnippetId"
+    get:
+      operationId: getSnippet
+      summary: One snippet.
+      responses:
+        "200":
+          description: The snippet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Snippet"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteSnippet
+      summary: Remove one snippet.
+      responses:
+        "204":
+          description: Deleted. There is nothing to say back.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalError"
 components:
+  parameters:
+    SnippetId:
+      name: id
+      in: path
+      required: true
+      description: |
+        Ids start at 1. A value below that is a well-formed integer that names
+        no resource, so it is 404 rather than 400; a value that is not an
+        integer at all is 400, and the router answers that before any handler
+        runs.
+      schema:
+        type: integer
+        format: int64
   responses:
+    BadRequest:
+      description: The request could not be decoded.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: No snippet with that id.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    PayloadTooLarge:
+      description: |
+        The body is larger than the API will read. Enforced by the application,
+        not only by the load balancer, so it holds for a request that reaches
+        the pod directly.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    UnsupportedMediaType:
+      description: |
+        A create request must declare `Content-Type: application/json`. A charset
+        parameter is accepted.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ValidationError:
+      description: One or more fields were rejected. Every bad field is reported at once.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
     InternalError:
       description: The server failed. The body never names the cause.
       content:
@@ -29,15 +153,50 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
-    Greeting:
+    Snippet:
       type: object
-      required: [message]
+      required: [id, title, content, created, expires]
       properties:
-        message:
+        id:
+          type: integer
+          format: int64
+          x-go-name: ID
+        title:
           type: string
+        content:
+          type: string
+        created:
+          type: string
+          format: date-time
+        expires:
+          type: string
+          format: date-time
+    CreateSnippetRequest:
+      type: object
+      required: [title, content, expiresInDays]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        content:
+          type: string
+          minLength: 1
+        expiresInDays:
+          type: integer
+          minimum: 1
+          maximum: 365
     Error:
       type: object
       required: [error]
       properties:
         error:
           type: string
+    ValidationError:
+      type: object
+      required: [errors]
+      properties:
+        errors:
+          type: object
+          additionalProperties:
+            type: string
