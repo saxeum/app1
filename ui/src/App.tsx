@@ -143,7 +143,7 @@ function App() {
     <>
       <header>
         <h1>
-          <Link to="/">Snippetbox-Alpha</Link>
+          <Link to="/">Snippeto</Link>
         </h1>
         <div className="account">
           <span>{session.name || session.email}</span>
