@@ -24,6 +24,9 @@ make
 
 That lists the targets; each one below is `make <target>`.
 
+The whole path — local targets, the container, the pull request, the images, the
+deploy to dev and the promotion to staging — is [`docs/deploying.md`](docs/deploying.md).
+
 ### Running it locally
 
 ```

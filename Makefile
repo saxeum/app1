@@ -14,7 +14,7 @@ LOAD_ENV := set -a; if [ -f .env ]; then . ./.env; fi; set +a
 # service replaces with the environment the chart gives the pod.
 
 .DEFAULT_GOAL := help
-.PHONY: help test lint build codegen codegen-check image fmt run db-up db-migrate stack-up down
+.PHONY: help test lint build codegen codegen-check image image-web fmt run db-up db-migrate stack-up down ui-install ui-lint ui-test ui-build
 
 help: ## List targets (default)
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -43,6 +43,26 @@ codegen-check: ## Fail if the committed generated code is stale
 
 image: ## Build the app image
 	docker build -t $(APP)-api .
+
+image-web: ## Build the web image (the SPA, served by nginx)
+	docker build -t $(APP)-web ui/
+
+# ---- the UI ---------------------------------------------------------------
+#
+# The SPA is a second build with its own toolchain, so it gets its own targets
+# rather than hiding inside the Go ones. CI runs the same four commands.
+
+ui-install: ## [host] Install the UI's dependencies
+	npm ci --prefix ui
+
+ui-lint: ## [host] Lint the UI
+	npm --prefix ui run lint
+
+ui-test: ## [host] UI tests
+	npm --prefix ui test
+
+ui-build: ## [host] Build the SPA into ui/dist
+	npm --prefix ui run build
 
 # ---- local development ---------------------------------------------------
 

@@ -5,6 +5,9 @@
 #   make db-up     postgres alone, for `make run` and `make db-migrate` on the host
 #   make stack-up  postgres and the built image, to check the container locally
 #
+# Both host ports are overridable (POSTGRES_PORT, API_PORT) so two checkouts can
+# run a stack at once; the container-side ports do not move.
+#
 # App configuration for the api service is written out here rather than read
 # from .env: a container gets its environment from the orchestrator, which is
 # what the chart does in the cluster. .env is for host targets only.
@@ -18,7 +21,7 @@ services:
     ports:
       # 127.0.0.1, not 0.0.0.0: a database with a known password should not be
       # reachable from the network it is running on.
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -43,7 +46,7 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL:-}
     ports:
-      - "127.0.0.1:4000:4000"
+      - "127.0.0.1:${API_PORT:-4000}:4000"
     depends_on:
       postgres:
         condition: service_healthy
