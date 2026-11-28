@@ -7,7 +7,7 @@ platform:
 image:
   # The onboarding step replaces this with the app's ECR repository.
   repository: 619071335809.dkr.ecr.ap-southeast-2.amazonaws.com/app1-web
-  digest: sha256:bc670d347161ecbe6cda8f88b1af4b5e144c6854ddacab6cda78147524993313
+  digest: sha256:565d114318d2ac77d6d8c625b070f4886aa1c1ac90b0f21849ca708d9758c1a3
 
 app:
   name: app1
