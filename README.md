@@ -17,6 +17,12 @@ copied this directory and replaced `app1`; the rest is yours.
 ## Local
 
 ```
+make
+```
+
+That lists the targets; each one below is `make <target>`.
+
+```
 make test
 ```
 
