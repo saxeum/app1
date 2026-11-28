@@ -14,24 +14,26 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 # The chart is a release; the environment and profile values are platform
-# configuration and are read from main, which is what the ApplicationSet does.
+# configuration, read from foundry-argo at main, which is what the ApplicationSet
+# does. The image digest is not in values either: it is in the registry
+# (apps/<app>-<env>.yaml), so this render does not reproduce it.
 curl -fsSL "https://github.com/saxeum/foundry/archive/refs/tags/v${version}.tar.gz" -o "$tmp/chart.tgz"
 tar -xzf "$tmp/chart.tgz" -C "$tmp"
 chart_root="$tmp/foundry-${version}"
 [ -d "$chart_root" ] || { echo "chart tarball had no foundry-${version} directory"; exit 1; }
 
-curl -fsSL "https://github.com/saxeum/foundry/archive/refs/heads/main.tar.gz" -o "$tmp/platform.tgz"
+curl -fsSL "https://github.com/saxeum/foundry-argo/archive/refs/heads/main.tar.gz" -o "$tmp/platform.tgz"
 tar -xzf "$tmp/platform.tgz" -C "$tmp"
-platform_root="$tmp/foundry-main"
-[ -d "$platform_root" ] || { echo "platform tarball had no foundry-main directory"; exit 1; }
+platform_root="$tmp/foundry-argo-main"
+[ -d "$platform_root" ] || { echo "platform tarball had no foundry-argo-main directory"; exit 1; }
 
 args=(
   --kube-version 1.37.0
   -f deploy/api/values.yaml
-  -f deploy/api/values-dev.yaml
   -f "$platform_root/profiles/internal/values.yaml"
   -f "$platform_root/environments/dev/values.yaml"
   --set app.name="${app}"
+  --set image.digest=sha256:0000000000000000000000000000000000000000000000000000000000000000
   --set image.repository="example.com/${app}-api"
   --set migrations.ownerSecret.name="${app}-owner"
   --set caSecret.name=foundry-rds-ca
