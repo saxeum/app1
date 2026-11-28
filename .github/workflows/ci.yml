@@ -4,6 +4,12 @@ on:
   pull_request:
   push:
     branches: [main]
+    # A dev-digest PR changes only this file. Building that commit would publish
+    # an image for a commit that differs only in the digest line, and the
+    # dev-digest job would then open the next digest PR from it: a chain with no
+    # end, where every link needs a human to approve the bot's workflow run.
+    paths-ignore:
+      - deploy/api/values-dev.yaml
 
 permissions:
   contents: read
