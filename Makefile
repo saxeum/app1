@@ -1,5 +1,5 @@
 APP := app1
-CHART_VERSION ?= 0.2.0
+CHART_VERSION ?= 0.4.1
 GO ?= go
 OAPI := go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 
