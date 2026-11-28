@@ -22,6 +22,30 @@ make
 
 That lists the targets; each one below is `make <target>`.
 
+### Running it locally
+
+```
+cp .env.example .env
+make db-up db-migrate
+make run
+```
+
+`db-up` starts Postgres in a container, `db-migrate` applies `migrations/`
+from the host, and `run` serves on `:4000` reading `.env`. The database is one
+superuser role in a throwaway local cluster, not the owner/app split the
+platform creates in the cluster.
+
+To check the image itself rather than the source tree:
+
+```
+make stack-up
+```
+
+That builds the Dockerfile, runs it against the same Postgres, and serves on
+`:4000`; `make down` stops it and keeps the volume.
+
+The rest:
+
 ```
 make test
 ```
@@ -51,6 +75,7 @@ make image
 | `internal/api/` | the strict handler and its tests |
 | `cmd/web/` | config → pool → generated contract → platform middleware → server |
 | `cmd/migrate/` | the embedded migration runner; `/app-migrate` in the image |
+| `docker-compose.yml` | local Postgres and the built image; not deployed |
 | `migrations/` | forward-only SQL, checksummed by the runner |
 | `deploy/api/` | app values only: `platform`, `image`, `app` |
 

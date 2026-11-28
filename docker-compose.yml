@@ -1,0 +1,52 @@
+# Local development only. The cluster runs the Helm chart from saxeum/foundry,
+# configured by saxeum/foundry-argo, so nothing here is deployed and the two
+# cannot drift into each other.
+#
+#   make db-up     postgres alone, for `make run` and `make db-migrate` on the host
+#   make stack-up  postgres and the built image, to check the container locally
+#
+# App configuration for the api service is written out here rather than read
+# from .env: a container gets its environment from the orchestrator, which is
+# what the chart does in the cluster. .env is for host targets only.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: app1
+      POSTGRES_PASSWORD: app1
+      POSTGRES_DB: app1
+    ports:
+      # 127.0.0.1, not 0.0.0.0: a database with a known password should not be
+      # reachable from the network it is running on.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app1 -d app1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      ADDR: ":4000"
+      # postgres, not 127.0.0.1: inside the compose network the database is the
+      # service name. sslmode=disable is deliberate and local only: this
+      # container has no certificate, and the traffic does not leave the host.
+      # Everywhere else the DSN is verify-full against the RDS CA bundle.
+      DATABASE_URL: postgres://app1:app1@postgres:5432/app1?sslmode=disable
+      TRUSTED_ORIGINS: http://localhost:4000
+      # Local Google credentials, when there are any. Empty keeps sign-in off;
+      # the config parser rejects a partial set, so fill in all three or none.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL:-}
+    ports:
+      - "127.0.0.1:4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
