@@ -1,4 +1,4 @@
 # CI writes this one line on main; the dev digest is the only app value that
 # changes between deploys.
 image:
-  digest: sha256:8ac094853b057e08340b59d5f8fc55d27465e52773b151f567fdffa529e8e756
+  digest: sha256:d755a3ddeb4797d8679bf7576df2d1400dfd9209e7cd3a14a585e17ac8e42ecb
