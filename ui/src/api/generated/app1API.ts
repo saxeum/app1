@@ -3,16 +3,18 @@
  * Do not edit manually.
  * app1 API
  * A snippet manager. The API owns the `/api` prefix, so these paths are the
- * paths the load balancer and the ingress route: nothing rewrites them.
+ * paths the ingress routes: nothing rewrites them.
  *
- * Every error response described below is JSON, with one exception: a `405` or
- * an unknown path is answered by Go's `http.ServeMux` before any handler runs,
- * with a `text/plain` body. The application does not shape it, because doing so
- * means restating this routing table in code that can then disagree with it.
- * Treat those bodies as opaque; the status code is the whole message.
+ * There is no authentication yet: neither `foundry/go` nor this app has an OIDC
+ * story, and nothing scopes a snippet to a user. Ownership returns with the
+ * auth ticket, and this document gains its 401/403 then. Until then the
+ * deployment is single-tenant.
  *
- * Every `/api/snippet` request requires a live session cookie. State-changing
- * requests also require an `Origin` in the configured trusted list.
+ * A `405` or an unknown path is answered by Go's `http.ServeMux` before any
+ * handler runs, with a `text/plain` body. The application does not shape it,
+ * because doing so means restating this routing table in code that can then
+ * disagree with it. Treat those bodies as opaque; the status code is the whole
+ * message.
  *
  * OpenAPI spec version: 1
  */
